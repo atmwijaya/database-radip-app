@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import NavbarAdmin from '../components/navbarAdmin';
 import Footer from '../../components/footer';
-import { checkTokenExpiration } from '../../../../backend/utils/auth';
-import { isAuthenticated, logout } from '../../../../backend/utils/auth';
+import { checkTokenExpiration, isAuthenticated, logout } from '../../utils/auth';
 
 const BerandaAdmin = () => {
+  const navigate = useNavigate();
   const [showAllAngkatan, setShowAllAngkatan] = useState(false);
   const [isAnimated, setIsAnimated] = useState(false);
   const [jenjangSortBy, setJenjangSortBy] = useState('tahun');

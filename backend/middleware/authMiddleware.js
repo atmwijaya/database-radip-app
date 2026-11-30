@@ -1,44 +1,44 @@
-import jwt from 'jsonwebtoken';
-import User from '../models/admin.model.js';
+import jwt from "jsonwebtoken";
+import User from "../models/admin.model.js";
 
 export const verifyToken = async (req, res, next) => {
   try {
-    // Get token from header
     const authHeader = req.header("Authorization");
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res
         .status(401)
-        .json({ message: "No token, authorization denied" });
+        .json({ message: "Token tidak ditemukan, otorisasi ditolak" });
     }
 
+    const token = authHeader.slice(7).trim();
     if (!token) {
-    return res.status(401).json({ message: "Akses ditolak" });
-  }
+      return res.status(401).json({ message: "Akses ditolak" });
+    }
 
-    const token = authHeader.replace("Bearer ", "");
-
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
     if (!decoded || !decoded.user_id) {
-      return res.status(401).json({ message: "Invalid token format" });
+      return res.status(401).json({ message: "Format token tidak valid" });
     }
 
-    // Find user
-    const user = await User.findOne({ user_id: decoded.user_id });
+    const user = await User.findOne({ user_id: decoded.user_id }).select(
+      "-password"
+    );
     if (!user) {
-      return res.status(401).json({ message: "User not found" });
+      return res.status(401).json({ message: "Pengguna tidak ditemukan" });
     }
 
-    // Add user to request object
     req.user = user;
+    req.tokenPayload = decoded;
     next();
   } catch (error) {
     if (error.name === "TokenExpiredError") {
-       return res.status(401).json({ message: "Token has expired" });
-     }
-    if (error.name === "JsonWebTokenError") {
-      return res.status(401).json({ message: "Invalid token" });
+      return res.status(401).json({ message: "Sesi telah berakhir, silakan login kembali" });
     }
-    res.status(500).json({ message: "Server error" });
+    if (error.name === "JsonWebTokenError") {
+      return res.status(401).json({ message: "Token tidak valid" });
+    }
+    return res.status(500).json({ message: "Kesalahan autentikasi server" });
   }
 };

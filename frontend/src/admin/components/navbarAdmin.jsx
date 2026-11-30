@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/Dewasaku_Putih.png"; // Adjust the path as necessary
-import { logout} from "../../../../backend/utils/auth";
+import { clearAuthSession } from "../../utils/auth";
 
 const NavbarAdmin = () => {
   const navigate = useNavigate();
@@ -15,13 +15,9 @@ const NavbarAdmin = () => {
   ];
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("admin");
-    localStorage.removeItem("tokenExpiration");
-    console.log("Admin logged out");
-    navigate("/enter"); 
-    logout();
+    clearAuthSession();
     setShowLogoutModal(false);
+    navigate("/enter", { replace: true });
   };
 
   return (

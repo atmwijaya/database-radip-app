@@ -1,36 +1,58 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { verifyToken } from '../utils/auth';
+import React, { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import {
+  isAuthenticated,
+  verifyThisToken,
+  clearAuthSession,
+} from "../../utils/auth";
 
 const ProtectedRoute = ({ children }) => {
-  const navigate = useNavigate();
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem("token");
+  const hasLocalSession = isAuthenticated();
+  const [status, setStatus] = useState(hasLocalSession ? "checking" : "denied");
 
   useEffect(() => {
-    const checkAuth = async () => {
-      if (!token) {
-        navigate('/login');
-        return;
-      }
+    let isMounted = true;
 
-      try {
-        const isValid = await verifyToken(token);
-        if (!isValid) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('admin');
-          navigate('/login');
-        }
-      } catch (error) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('admin');
-        navigate('/login');
+    if (!token || !hasLocalSession) {
+      clearAuthSession();
+      setStatus("denied");
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    verifyThisToken(token).then((valid) => {
+      if (!isMounted) return;
+      if (valid) {
+        setStatus("allowed");
+      } else {
+        clearAuthSession();
+        setStatus("denied");
       }
+    });
+
+    return () => {
+      isMounted = false;
     };
+  }, [token, hasLocalSession]);
 
-    checkAuth();
-  }, [navigate, token]);
+  if (status === "denied") {
+    return <Navigate to="/enter" replace />;
+  }
 
-  return token ? children : null;
+  if (status === "checking") {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-600 mx-auto" />
+          <p className="mt-3 text-sm text-gray-600">Memverifikasi sesi admin...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return children;
 };
 
 export default ProtectedRoute;

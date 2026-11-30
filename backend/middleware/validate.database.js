@@ -1,24 +1,49 @@
 import { body, param, validationResult } from "express-validator";
 
+const handleValidation = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    const firstMsg = errors.array()[0]?.msg || "Data tidak valid";
+    return res.status(400).json({
+      message: firstMsg,
+      errors: errors.array(),
+    });
+  }
+  next();
+};
+
 const databaseValidators = {
   validateCreateMember: [
-    body("nama").notEmpty().withMessage("Nama harus diisi"),
+    body("nama")
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Nama harus diisi")
+      .isLength({ max: 150 })
+      .withMessage("Nama maksimal 150 karakter"),
     body("nim")
       .notEmpty()
       .withMessage("NIM harus diisi")
-      .isNumeric()
-      .withMessage("NIM harus berupa angka")
-      .isLength({ min: 13, max: 14 })
-      .withMessage("NIM harus 13 atau 14 digit"),
-    body("fakultas").notEmpty().withMessage("Fakultas harus diisi"),
-    body("jurusan").notEmpty().withMessage("Jurusan harus diisi"),
+      .customSanitizer((val) => String(val).trim())
+      .matches(/^\d{13,14}$/)
+      .withMessage("NIM harus 13 atau 14 digit angka"),
+    body("fakultas")
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Fakultas harus diisi")
+      .isLength({ max: 100 }),
+    body("jurusan")
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Jurusan harus diisi")
+      .isLength({ max: 120 }),
     body("angkatan")
       .notEmpty()
       .withMessage("Angkatan harus diisi")
-      .isNumeric()
-      .withMessage("Angkatan harus berupa angka")
-      .isLength({ min: 4, max: 4 })
-      .withMessage("Angkatan harus 4 digit"),
+      .isInt({ min: 1950, max: 2100 })
+      .withMessage("Angkatan harus berupa tahun 4 digit yang valid"),
     body("jenjang")
       .optional()
       .isIn(["muda", "madya", "bhakti"])
@@ -27,74 +52,83 @@ const databaseValidators = {
       .optional()
       .isISO8601()
       .withMessage("Format tanggal dilantik tidak valid"),
-    body("ttl").notEmpty().withMessage("Tempat dan Tanggal Lahir harus diisi"),
-
-    (req, res, next) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      next();
-    },
+    body("ttl")
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Tempat dan Tanggal Lahir harus diisi")
+      .isLength({ max: 150 }),
+    body("noInduk").optional().isString().isLength({ max: 50 }),
+    body("pandega").optional().isString().isLength({ max: 150 }),
+    body("isPurnacisya").optional().isBoolean(),
+    body("isPurnaPandega").optional().isBoolean(),
+    handleValidation,
   ],
 
   validateImportMembers: [
     body("data")
-      .isArray()
-      .withMessage("Data harus berupa array")
-      .notEmpty()
-      .withMessage("Data tidak boleh kosong"),
-
-    (req, res, next) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      next();
-    },
+      .isArray({ min: 1, max: 500 })
+      .withMessage("Data import harus berupa array antara 1 hingga 500 baris"),
+    handleValidation,
   ],
 
   validateUpdateMember: [
     param("id").isMongoId().withMessage("ID tidak valid"),
-    body("nama").optional().notEmpty().withMessage("Nama harus diisi"),
+    body("nama")
+      .optional()
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Nama harus diisi")
+      .isLength({ max: 150 }),
     body("nim")
       .optional()
-      .isNumeric()
-      .withMessage("NIM harus berupa angka")
-      .isLength({ min: 13, max: 14 })
-      .withMessage("NIM harus 8 digit"),
-    body("fakultas").optional().notEmpty().withMessage("Fakultas harus diisi"),
-    body("jurusan").optional().notEmpty().withMessage("Jurusan harus diisi"),
+      .customSanitizer((val) => String(val).trim())
+      .matches(/^\d{13,14}$/)
+      .withMessage("NIM harus 13 atau 14 digit angka"),
+    body("fakultas")
+      .optional()
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Fakultas harus diisi")
+      .isLength({ max: 100 }),
+    body("jurusan")
+      .optional()
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage("Jurusan harus diisi")
+      .isLength({ max: 120 }),
     body("angkatan")
       .optional()
-      .isNumeric()
-      .withMessage("Angkatan harus berupa angka")
-      .isLength({ min: 4, max: 4 })
-      .withMessage("Angkatan harus 4 digit"),
+      .isInt({ min: 1950, max: 2100 })
+      .withMessage("Angkatan harus berupa tahun 4 digit yang valid"),
+    body("jenjang")
+      .optional()
+      .isIn(["muda", "madya", "bhakti"])
+      .withMessage("Jenjang harus salah satu dari: muda, madya, bhakti"),
+    body("tanggalDilantik")
+      .optional()
+      .isISO8601()
+      .withMessage("Format tanggal dilantik tidak valid"),
     body("ttl")
       .optional()
+      .isString()
+      .trim()
       .notEmpty()
-      .withMessage("Tempat Tanggal Lahir harus diisi"),
-
-    (req, res, next) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      next();
-    },
+      .withMessage("Tempat Tanggal Lahir harus diisi")
+      .isLength({ max: 150 }),
+    body("noInduk").optional().isString().isLength({ max: 50 }),
+    body("pandega").optional().isString().isLength({ max: 150 }),
+    body("isPurnacisya").optional().isBoolean(),
+    body("isPurnaPandega").optional().isBoolean(),
+    handleValidation,
   ],
 
   validateMemberId: [
     param("id").isMongoId().withMessage("ID tidak valid"),
-
-    (req, res, next) => {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-      }
-      next();
-    },
+    handleValidation,
   ],
 };
 

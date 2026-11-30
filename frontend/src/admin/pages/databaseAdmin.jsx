@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import NavbarAdmin from "../components/navbarAdmin";
 import Footer from "../../components/footer";
-import { checkTokenExpiration } from "../../../../backend/utils/auth";
+import { checkTokenExpiration } from "../../utils/auth";
 import ImportAnggotaModal from "./importAnggotaModal";
 import QuickEdit from "./quickEdit";
 import { GraduationCap } from "lucide-react";

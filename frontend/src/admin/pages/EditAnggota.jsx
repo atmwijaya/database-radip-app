@@ -160,37 +160,24 @@ const EditAnggota = () => {
           return;
         }
 
-        console.log("Fetching member data for ID:", id);
-        console.log("API URL:", `${API_BASE_URL}/api/db/${id}`);
-
         const response = await fetch(`${API_BASE_URL}/api/db/${id}`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
 
-        console.log("Response status:", response.status);
-
         if (response.status === 404) {
           throw new Error("Data anggota tidak ditemukan");
         }
 
         if (!response.ok) {
-          const errorText = await response.text();
-          console.error("Response error text:", errorText);
           throw new Error(
             `Gagal mengambil data anggota: ${response.status} ${response.statusText}`
           );
         }
 
         const item = await response.json();
-        console.log("Data received from API:", item);
-
-        console.log("All fields from MongoDB:", Object.keys(item));
-        console.log("MongoDB data:", item);
-
-        const ttlString = item.til || item.ttl || "";
-        console.log("TTL string from MongoDB:", ttlString);
+        const ttlString = item.ttl || item.til || "";
 
         let tempatLahir = "";
         let tanggalLahir = "";
@@ -198,7 +185,6 @@ const EditAnggota = () => {
 
         if (ttlString) {
           const ttlParts = ttlString.split(", ");
-          console.log("TTL parts:", ttlParts);
 
           if (ttlParts.length >= 1) {
             tempatLahir = ttlParts[0] || "";
@@ -206,7 +192,6 @@ const EditAnggota = () => {
 
           if (ttlParts.length >= 2) {
             tanggalLahir = ttlParts[1] || "";
-            console.log("Raw tanggal lahir:", tanggalLahir);
             const dateMatch1 = tanggalLahir.match(/(\d{1,2}) (\w+) (\d{4})/);
             if (dateMatch1) {
               const day = dateMatch1[1];
@@ -220,22 +205,19 @@ const EditAnggota = () => {
                 dateValue = `${year}-${(monthIndex + 1)
                   .toString()
                   .padStart(2, "0")}-${day.padStart(2, "0")}`;
-                console.log("Parsed date (format 1):", dateValue);
               }
-            }
-            else if (tanggalLahir.includes("/")) {
+            } else if (tanggalLahir.includes("/")) {
               const [day, month, year] = tanggalLahir.split("/");
               dateValue = `${year}-${month.padStart(2, "0")}-${day.padStart(
                 2,
                 "0"
               )}`;
-              console.log("Parsed date (format 2):", dateValue);
             }
           }
         }
 
         const newFormData = {
-          nama: item.nama || "", 
+          nama: item.nama || "",
           noInduk: item.noInduk === "-" ? "" : item.noInduk || "",
           nim: item.nim || "",
           fakultas: item.fakultas || "",
@@ -253,8 +235,6 @@ const EditAnggota = () => {
           isPurnacisya: item.isPurnacisya || false,
           isPurnaPandega: item.isPurnaPandega || false,
         };
-
-        console.log("Form data to set:", newFormData);
 
         setFormData(newFormData);
 
@@ -438,7 +418,7 @@ const EditAnggota = () => {
         tanggalLahirForDB = formData.tanggalLahir;
       }
 
-      const til = `${formData.tempatLahir}, ${
+      const ttl = `${formData.tempatLahir}, ${
         formData.displayTanggalLahir || formData.tanggalLahir
       }`;
 
@@ -448,12 +428,11 @@ const EditAnggota = () => {
         nim: formData.nim,
         fakultas: formData.fakultas,
         jurusan: formData.jurusan,
-        angkatan: formData.angkatan,
+        angkatan: Number(formData.angkatan),
         jenjang: formData.jenjang,
         tanggalDilantik: formData.tanggalDilantik,
-        til: til,
+        ttl: ttl,
         pandega: formData.pandega || "-",
-        tanggalLahir: tanggalLahirForDB,
         isPurnacisya: formData.isPurnacisya,
         isPurnaPandega: formData.isPurnaPandega,
       };
@@ -558,7 +537,7 @@ const EditAnggota = () => {
         setSuccessMessage("✅ Data berhasil dihapus!");
         setTimeout(() => {
           setSuccessMessage(null);
-          navigate("/admin/database");
+          navigate("/admin/database-anggota");
         }, 2000);
       } catch (err) {
         setErrorMessage(err.message || "Terjadi kesalahan saat menghapus data");

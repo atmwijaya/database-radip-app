@@ -10,9 +10,9 @@ Sistem ini dikembangkan untuk memudahkan pengelolaan data yang kompleks menjadi 
 
 - **Manajemen Data Spasial & Pemetaan:** Menyimpan informasi titik lokasi dan koordinat geografis yang divisualisasikan secara langsung melalui peta interaktif.
 - **Penyimpanan Media Digital:** Mengelola arsip media digital (seperti foto dan dokumen pendukung) yang terhubung erat dengan setiap entri data.
-- **Sistem Pelacakan Cepat (Kode QR):** Setiap entri atau aset di dalam basis data dapat diidentifikasi, dibagikan, dan dilacak dengan cepat menggunakan integrasi kode QR.
+- **Sistem Pelacakan Cepat:** Setiap entri atau aset di dalam basis data dapat diidentifikasi, dibagikan, dan dilacak dengan cepat menggunakan integrasi kode QR.
 - **Dasbor Analitik & Statistik:** Mengolah data mentah dari basis data secara otomatis menjadi grafik dan statistik informatif guna memonitor performa atau laporan metrik.
-- **Keamanan & Otorisasi:** Data dilindungi dengan sistem keamanan yang ketat. Pembatasan hak akses diberlakukan untuk memastikan informasi sensitif hanya dapat dikelola oleh pihak yang berwenang.
+- **Keamanan:** Data dilindungi dengan sistem keamanan yang ketat. Pembatasan hak akses diberlakukan untuk memastikan informasi sensitif hanya dapat dikelola oleh pihak yang berwenang.
 
 ## 📊 Karakteristik Data
 
@@ -21,6 +21,3 @@ Data yang dikelola di dalam ekosistem ini mencakup berbagai jenis informasi, di 
 2. **Data Geospasial:** Lokasi, cakupan wilayah, dan titik koordinat pemetaan.
 3. **Berkas & Lampiran:** Data visual yang berfungsi sebagai bukti atau dokumen pelengkap.
 4. **Log & Metrik:** Data agregat yang dianalisis untuk kebutuhan pembuatan keputusan (Dasbor analitik).
-
----
-*Catatan: Dokumen ini merupakan ringkasan fungsional untuk publik dan tidak memuat informasi kredensial, spesifikasi infrastruktur server, maupun instruksi penginstalan.*

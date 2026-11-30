@@ -147,12 +147,10 @@ const QuickEdit = ({ onClose, onSuccess }) => {
         throw new Error("Token tidak ditemukan");
       }
 
-      // Update each member
+      // Update each member (hanya mengirim field yang berubah)
       const updatePromises = selectedMembers.map((member) => {
-        const updateData = {
-          ...member,
-        };
-        
+        const updateData = {};
+
         if (newJenjang === "madya" || newJenjang === "bhakti") {
           updateData.jenjang = newJenjang;
           updateData.tanggalDilantik = tanggalDilantik;
@@ -161,7 +159,7 @@ const QuickEdit = ({ onClose, onSuccess }) => {
         } else if (newJenjang === "purnapandega") {
           updateData.isPurnaPandega = true;
         }
-        
+
         // Jika naik ke bhakti, tambahkan nama pandega
         if (newJenjang === "bhakti" && pandegaData[member._id]?.trim()) {
           updateData.pandega = pandegaData[member._id].trim();

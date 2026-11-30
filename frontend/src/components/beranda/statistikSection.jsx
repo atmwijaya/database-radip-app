@@ -6,7 +6,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   PieChart,
   Pie,
   Cell,
@@ -14,139 +13,74 @@ import {
 } from "recharts";
 import { useQuery } from "@tanstack/react-query";
 
-const StatistikSection = () => {
+const fetchPublicStats = async () => {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const response = await fetch(`${API_BASE_URL}/api/public/stats`);
+
+  if (!response.ok) {
+    throw new Error("Gagal mengambil data statistik anggota");
+  }
+
+  return response.json();
+};
+
+const StatistikSection = () => {
   const [activeChart, setActiveChart] = useState("bar");
   const [lastUpdated, setLastUpdated] = useState("");
   const [lastAddedDate, setLastAddedDate] = useState(null);
   const [activeIndex, setActiveIndex] = useState(null);
   const [isHovering, setIsHovering] = useState(false);
 
-  const fetchMembers = async () => {
-    const token = localStorage.getItem("token");
-    const response = await fetch(`${API_BASE_URL}/api/db`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-
-    if (!response.ok) {
-      throw new Error("Gagal mengambil data anggota");
-    }
-
-    return await response.json();
-  };
-
   const {
-    data: members = [],
+    data: rawStats,
     isLoading,
     isError,
     error,
   } = useQuery({
-    queryKey: ["members", "public"],
-    queryFn: fetchMembers,
+    queryKey: ["publicStats"],
+    queryFn: fetchPublicStats,
     staleTime: 30 * 60 * 1000,
-    cacheTime: 60 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: 1,
   });
 
   const statistics = useMemo(() => {
-    if (!members.length)
+    if (!rawStats) {
       return {
         angkatanData: [],
-        jenjangData: [],
         totalAnggota: 0,
         totalJenjang: { muda: 0, madya: 0, bhakti: 0 },
         jenjangPieData: [],
         detailedAngkatanData: [],
-        lastAddedMember: null,
+        lastAddedDate: null,
       };
-
-    const angkatanMap = new Map();
-    const jenjangMap = new Map();
-    const angkatanDetailsMap = new Map();
-    let latestMember = null;
-    let latestDate = null;
-    const filteredMembers = members.filter(m => !m.isPurnaPandega);
-
-    for (let i = 0; i < filteredMembers.length; i++) {
-      const member = filteredMembers[i];
-      const year = member.angkatan;
-      const jenjang = member.jenjang || "muda";
-
-      angkatanMap.set(year, (angkatanMap.get(year) || 0) + 1);
-
-      if (!jenjangMap.has(year)) {
-        jenjangMap.set(year, {
-          muda: 0,
-          madya: 0,
-          bhakti: 0,
-          total: 0,
-        });
-      }
-
-      const jenjangData = jenjangMap.get(year);
-      jenjangData[jenjang] = (jenjangData[jenjang] || 0) + 1;
-      jenjangData.total++;
-
-      if (!angkatanDetailsMap.has(year)) {
-        angkatanDetailsMap.set(year, {
-          year: String(year),
-          muda: 0,
-          madya: 0,
-          bhakti: 0,
-          total: 0,
-        });
-      }
-
-      const angkatanDetail = angkatanDetailsMap.get(year);
-      angkatanDetail[jenjang] = (angkatanDetail[jenjang] || 0) + 1;
-      angkatanDetail.total =
-        angkatanDetail.muda + angkatanDetail.madya + angkatanDetail.bhakti;
-
-      const memberDate =
-        member.createdAt || member.updatedAt || member.timestamp;
-      if (memberDate) {
-        const date = new Date(memberDate);
-        if (!latestDate || date > latestDate) {
-          latestDate = date;
-          latestMember = member;
-        }
-      }
     }
 
-    const angkatanData = Array.from(angkatanMap, ([year, count]) => ({
-      year: String(year),
-      count,
-    })).sort((a, b) => b.year - a.year);
-
-    const detailedAngkatanData = Array.from(angkatanDetailsMap.values())
-      .sort((a, b) => b.year - a.year)
-      .slice(0, 8);
-
-    const totalJenjang = {
-      muda: filteredMembers.filter((m) => (m.jenjang || "muda") === "muda").length,
-      madya: filteredMembers.filter((m) => m.jenjang === "madya").length,
-      bhakti: filteredMembers.filter((m) => m.jenjang === "bhakti").length,
+    const totalJenjang = rawStats.totalJenjang || {
+      muda: 0,
+      madya: 0,
+      bhakti: 0,
     };
 
     const jenjangPieData = [
       {
         name: "Muda",
-        value: totalJenjang.muda,
+        value: totalJenjang.muda || 0,
         color: "#10B981",
         hoverColor: "#0EA271",
         shadowColor: "rgba(16, 185, 129, 0.3)",
       },
       {
         name: "Madya",
-        value: totalJenjang.madya,
+        value: totalJenjang.madya || 0,
         color: "#EF4444",
         hoverColor: "#DC2626",
         shadowColor: "rgba(239, 68, 68, 0.3)",
       },
       {
         name: "Bhakti",
-        value: totalJenjang.bhakti,
+        value: totalJenjang.bhakti || 0,
         color: "#F59E0B",
         hoverColor: "#D97706",
         shadowColor: "rgba(245, 158, 11, 0.3)",
@@ -154,15 +88,14 @@ const StatistikSection = () => {
     ];
 
     return {
-      angkatanData,
-      detailedAngkatanData,
-      totalAnggota: filteredMembers.length,
+      angkatanData: rawStats.angkatanData || [],
+      detailedAngkatanData: rawStats.detailedAngkatanData || [],
+      totalAnggota: rawStats.totalAnggota || 0,
       totalJenjang,
       jenjangPieData,
-      lastAddedMember: latestMember,
-      lastAddedDate: latestDate,
+      lastAddedDate: rawStats.lastAddedDate || null,
     };
-  }, [members]);
+  }, [rawStats]);
 
   useEffect(() => {
     if (statistics.lastAddedDate) {
@@ -201,7 +134,7 @@ const StatistikSection = () => {
 
       setLastUpdated(`${updateText} (${formattedDate} ${formattedTime})`);
       setLastAddedDate(date);
-    } else if (members.length > 0) {
+    } else if (statistics.totalAnggota > 0) {
       const now = new Date();
       const formattedDate = now.toLocaleDateString("id-ID", {
         weekday: "long",
@@ -219,9 +152,9 @@ const StatistikSection = () => {
 
       setLastUpdated(`Data tersedia (${formattedDate} ${formattedTime})`);
     }
-  }, [statistics.lastAddedDate, members.length]);
+  }, [statistics.lastAddedDate, statistics.totalAnggota]);
 
-  const onPieEnter = (data, index) => {
+  const onPieEnter = (_, index) => {
     setActiveIndex(index);
     setIsHovering(true);
   };
@@ -250,9 +183,7 @@ const StatistikSection = () => {
     cx,
     cy,
     midAngle,
-    innerRadius,
     outerRadius,
-    percent,
     index,
     name,
     value,
@@ -443,7 +374,7 @@ const StatistikSection = () => {
           </div>
         )}
 
-        {/* Statistik Utama - Mobile Responsive */}
+        {/* Statistik Utama */}
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8 md:mb-10">
           <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-3 sm:p-4 md:p-6 rounded-lg sm:rounded-xl shadow-sm border border-blue-200">
             <div className="text-xl sm:text-2xl md:text-3xl font-bold text-blue-900 mb-1 sm:mb-2">
@@ -492,7 +423,7 @@ const StatistikSection = () => {
           </div>
         </div>
 
-        {/* Grafik - Mobile Optimized */}
+        {/* Grafik */}
         <div className="bg-gray-50 rounded-lg sm:rounded-xl p-4 sm:p-6 border border-gray-200">
           <div className="flex flex-col sm:flex-row justify-between items-center mb-4 sm:mb-6 gap-3 sm:gap-4">
             <h3 className="text-lg sm:text-xl font-semibold text-gray-800">
@@ -530,7 +461,7 @@ const StatistikSection = () => {
               </div>
             </div>
           ) : statistics.angkatanData.length > 0 ||
-            statistics.jenjangPieData.length > 0 ? (
+            statistics.totalAnggota > 0 ? (
             <div className="h-64 sm:h-72 md:h-80 lg:h-96 relative">
               {activeChart === "bar" ? (
                 <ResponsiveContainer width="100%" height="100%">
