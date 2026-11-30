@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import NavbarAdmin from "../components/navbarAdmin";
 import { useQueryClient } from "@tanstack/react-query";
+import { ADMIN_MEMBERS_QUERY_KEY } from "../../utils/membersApi";
+import { AdminFormSkeleton } from "../../components/common/Skeleton";
 
 const monthNames = [
   "Januari",
@@ -149,8 +151,84 @@ const EditAnggota = () => {
   const [errorMessage, setErrorMessage] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
-  // Fetch member data
+  const populateMemberForm = useCallback((item) => {
+    const ttlString = item.ttl || item.til || "";
+    let tempatLahir = "";
+    let tanggalLahir = "";
+    let dateValue = "";
+
+    if (ttlString) {
+      const ttlParts = ttlString.split(", ");
+      if (ttlParts.length >= 1) {
+        tempatLahir = ttlParts[0] || "";
+      }
+      if (ttlParts.length >= 2) {
+        tanggalLahir = ttlParts[1] || "";
+        const dateMatch1 = tanggalLahir.match(/(\d{1,2}) (\w+) (\d{4})/);
+        if (dateMatch1) {
+          const day = dateMatch1[1];
+          const monthName = dateMatch1[2];
+          const year = dateMatch1[3];
+          const monthIndex = monthNames.findIndex(
+            (m) => m.toLowerCase() === monthName.toLowerCase()
+          );
+          if (monthIndex !== -1) {
+            dateValue = `${year}-${(monthIndex + 1)
+              .toString()
+              .padStart(2, "0")}-${day.padStart(2, "0")}`;
+          }
+        } else if (tanggalLahir.includes("/")) {
+          const [day, month, year] = tanggalLahir.split("/");
+          dateValue = `${year}-${month.padStart(2, "0")}-${day.padStart(
+            2,
+            "0"
+          )}`;
+        }
+      }
+    }
+
+    setFormData({
+      nama: item.nama || "",
+      noInduk: item.noInduk === "-" ? "" : item.noInduk || "",
+      nim: item.nim || "",
+      fakultas: item.fakultas || "",
+      jurusan: item.jurusan || "",
+      angkatan: item.angkatan || "",
+      jenjang: item.jenjang || "muda",
+      tanggalDilantik: item.tanggalDilantik
+        ? new Date(item.tanggalDilantik).toISOString().split("T")[0]
+        : "",
+      tempatLahir,
+      tanggalLahir,
+      displayTanggalLahir: tanggalLahir,
+      dateValue,
+      pandega: item.pandega === "-" ? "" : item.pandega || "",
+      isPurnacisya: item.isPurnacisya || false,
+      isPurnaPandega: item.isPurnaPandega || false,
+    });
+
+    if (item.fakultas && fakultasJurusan[item.fakultas]) {
+      setJurusanOptions(fakultasJurusan[item.fakultas]);
+    } else {
+      setJurusanOptions([]);
+    }
+  }, []);
+
+  // Gunakan data dari cache terlebih dahulu (0ms instan!), baru fallback ke API jika halaman di-refresh langsung
   useEffect(() => {
+    if (!id) return;
+
+    const cachedMembers = queryClient.getQueryData(ADMIN_MEMBERS_QUERY_KEY);
+    const cachedItem = Array.isArray(cachedMembers)
+      ? cachedMembers.find((m) => m._id === id)
+      : null;
+
+    if (cachedItem) {
+      populateMemberForm(cachedItem);
+      setIsLoading(false);
+      return;
+    }
+
     const fetchMemberData = async () => {
       try {
         setIsLoading(true);
@@ -177,74 +255,8 @@ const EditAnggota = () => {
         }
 
         const item = await response.json();
-        const ttlString = item.ttl || item.til || "";
-
-        let tempatLahir = "";
-        let tanggalLahir = "";
-        let dateValue = "";
-
-        if (ttlString) {
-          const ttlParts = ttlString.split(", ");
-
-          if (ttlParts.length >= 1) {
-            tempatLahir = ttlParts[0] || "";
-          }
-
-          if (ttlParts.length >= 2) {
-            tanggalLahir = ttlParts[1] || "";
-            const dateMatch1 = tanggalLahir.match(/(\d{1,2}) (\w+) (\d{4})/);
-            if (dateMatch1) {
-              const day = dateMatch1[1];
-              const monthName = dateMatch1[2];
-              const year = dateMatch1[3];
-              const monthIndex = monthNames.findIndex(
-                (m) => m.toLowerCase() === monthName.toLowerCase()
-              );
-
-              if (monthIndex !== -1) {
-                dateValue = `${year}-${(monthIndex + 1)
-                  .toString()
-                  .padStart(2, "0")}-${day.padStart(2, "0")}`;
-              }
-            } else if (tanggalLahir.includes("/")) {
-              const [day, month, year] = tanggalLahir.split("/");
-              dateValue = `${year}-${month.padStart(2, "0")}-${day.padStart(
-                2,
-                "0"
-              )}`;
-            }
-          }
-        }
-
-        const newFormData = {
-          nama: item.nama || "",
-          noInduk: item.noInduk === "-" ? "" : item.noInduk || "",
-          nim: item.nim || "",
-          fakultas: item.fakultas || "",
-          jurusan: item.jurusan || "",
-          angkatan: item.angkatan || "",
-          jenjang: item.jenjang || "muda",
-          tanggalDilantik: item.tanggalDilantik
-            ? new Date(item.tanggalDilantik).toISOString().split("T")[0]
-            : "",
-          tempatLahir: tempatLahir,
-          tanggalLahir: tanggalLahir,
-          displayTanggalLahir: tanggalLahir,
-          dateValue: dateValue,
-          pandega: item.pandega === "-" ? "" : item.pandega || "",
-          isPurnacisya: item.isPurnacisya || false,
-          isPurnaPandega: item.isPurnaPandega || false,
-        };
-
-        setFormData(newFormData);
-
-        if (item.fakultas && fakultasJurusan[item.fakultas]) {
-          setJurusanOptions(fakultasJurusan[item.fakultas]);
-        } else {
-          setJurusanOptions([]);
-        }
+        populateMemberForm(item);
       } catch (err) {
-        console.error("Error in fetchMemberData:", err);
         setErrorMessage(err.message || "Terjadi kesalahan saat mengambil data");
         setTimeout(() => setErrorMessage(null), 5000);
       } finally {
@@ -252,10 +264,8 @@ const EditAnggota = () => {
       }
     };
 
-    if (id) {
-      fetchMemberData();
-    }
-  }, [id, navigate, API_BASE_URL]);
+    fetchMemberData();
+  }, [id, navigate, API_BASE_URL, queryClient, populateMemberForm]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -494,9 +504,11 @@ const EditAnggota = () => {
       }
 
       const result = await response.json();
-      console.log("Update successful:", result);
-      queryClient.invalidateQueries(["members", "admin"]);
-      queryClient.invalidateQueries(["members", "public"]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["publicStats"] }),
+        queryClient.invalidateQueries({ queryKey: ["publicSearch"] }),
+      ]);
 
       setSuccessMessage("✅ Data berhasil diperbaharui!");
       setTimeout(() => {
@@ -545,17 +557,6 @@ const EditAnggota = () => {
       }
     }
   };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Memuat data anggota...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -606,7 +607,10 @@ const EditAnggota = () => {
             </div>
           )}
 
-          {/* Form */}
+          {isLoading ? (
+            <AdminFormSkeleton />
+          ) : (
+          /* Form */
           <div className="bg-white shadow rounded-lg p-6">
             <form onSubmit={handleSubmit}>
               <div className="space-y-6">
@@ -969,6 +973,7 @@ const EditAnggota = () => {
               </div>
             </form>
           </div>
+          )}
         </div>
       </div>
     </div>

@@ -2,18 +2,34 @@ import mongoose from "mongoose";
 
 mongoose.set("strictQuery", true);
 
+let cachedPromise = globalThis.__radipMongoPromise || null;
+
 const connectDB = async () => {
   if (mongoose.connection.readyState === 1) {
-    return;
+    return mongoose.connection;
   }
 
-  try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error("MongoDB Connection Error:", error.message);
-    process.exit(1);
+  if (!cachedPromise) {
+    cachedPromise = mongoose
+      .connect(process.env.MONGODB_URI, {
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 5000,
+      })
+      .then((conn) => {
+        console.log(`MongoDB Connected: ${conn.connection.host}`);
+        return conn;
+      })
+      .catch((error) => {
+        cachedPromise = null;
+        globalThis.__radipMongoPromise = null;
+        console.error("MongoDB Connection Error:", error.message);
+        throw error;
+      });
+
+    globalThis.__radipMongoPromise = cachedPromise;
   }
+
+  return cachedPromise;
 };
 
 export default connectDB;

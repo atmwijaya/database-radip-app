@@ -1,1 +1,93 @@
 @import "tailwindcss";
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #e5e7eb 25%,
+    #f3f4f6 50%,
+    #e5e7eb 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: #e5e7eb;
+  }
+}
+
+/* Defer rendering untuk bagian berat di bawah lipatan layar awal (below-the-fold) */
+.deferred-below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 560px;
+}
+
+/* Native indeterminate <progress> spinner sesuai standar aksesibilitas modern */
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate {
+  --size: 24px;
+  --thickness: 3px;
+  --spinner-color: #2563eb;
+  --track-color: #dbeafe;
+  --_used-spinner-duration: 1s;
+
+  display: inline-block;
+  vertical-align: middle;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  border: 0;
+  background: conic-gradient(
+      from 90deg,
+      var(--spinner-color) 160deg,
+      transparent 0
+    )
+    var(--track-color);
+  mask-image: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--thickness)),
+    #000 calc(100% - var(--thickness))
+  );
+  animation: spinner-turn var(--_used-spinner-duration) linear infinite;
+}
+
+@media (forced-colors: active) {
+  progress.loading-spinner:indeterminate {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_used-spinner-duration: 5s;
+  }
+}
+
+@keyframes spinner-turn {
+  to {
+    rotate: 1turn;
+  }
+}

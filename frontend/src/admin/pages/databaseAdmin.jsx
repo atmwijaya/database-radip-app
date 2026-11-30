@@ -1,12 +1,19 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, Suspense, lazy } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import NavbarAdmin from "../components/navbarAdmin";
 import Footer from "../../components/footer";
 import { checkTokenExpiration } from "../../utils/auth";
-import ImportAnggotaModal from "./importAnggotaModal";
-import QuickEdit from "./quickEdit";
+import {
+  ADMIN_MEMBERS_QUERY_KEY,
+  fetchAdminMembers,
+} from "../../utils/membersApi";
+import { AdminTableSkeleton, SkeletonBlock } from "../../components/common/Skeleton";
 import { GraduationCap } from "lucide-react";
+
+// Lazy-load modal berat (terutama xlsx di ImportAnggotaModal) agar halaman tabel terbuka jauh lebih cepat
+const ImportAnggotaModal = lazy(() => import("./importAnggotaModal"));
+const QuickEdit = lazy(() => import("./quickEdit"));
 
 const monthNames = [
   "Januari",
@@ -114,30 +121,6 @@ const fakultasJurusan = {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-// Fetch function untuk React Query
-const fetchMembersAdmin = async () => {
-  try {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      throw new Error("No authentication token found");
-    }
-
-    const response = await fetch(`${API_BASE_URL}/api/db`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("Gagal mengambil data");
-    }
-
-    return await response.json();
-  } catch (err) {
-    throw new Error(err.message);
-  }
-};
-
 // Delete function untuk React Query Mutation
 const deleteMember = async (id) => {
   const token = localStorage.getItem("token");
@@ -177,12 +160,11 @@ const DatabaseAdmin = () => {
     isError,
     error: fetchError,
   } = useQuery({
-    queryKey: ["members", "admin"],
-    queryFn: fetchMembersAdmin,
+    queryKey: ADMIN_MEMBERS_QUERY_KEY,
+    queryFn: fetchAdminMembers,
     staleTime: 5 * 60 * 1000,
-    cacheTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
     retry: 1,
   });
 
@@ -190,7 +172,9 @@ const DatabaseAdmin = () => {
   const deleteMutation = useMutation({
     mutationFn: deleteMember,
     onSuccess: () => {
-      queryClient.invalidateQueries(["members", "admin"]);
+      queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ["publicStats"] });
+      queryClient.invalidateQueries({ queryKey: ["publicSearch"] });
       setShowDeleteModal(false);
       setDataToDelete(null);
       setSuccessMessage("Data berhasil dihapus!");
@@ -879,13 +863,6 @@ const DatabaseAdmin = () => {
           </div>
         </div>
 
-        {/* Loading Indicator */}
-        {isLoading && (
-          <div className="flex justify-center items-center py-8">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-          </div>
-        )}
-
         {/* Fetch Error */}
         {isError && (
           <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded">
@@ -893,31 +870,42 @@ const DatabaseAdmin = () => {
           </div>
         )}
 
-        {/* Import Modal */}
+        {/* Import Modal (Lazy Loaded) */}
         {showImportModal && (
-          <ImportAnggotaModal
-            onClose={() => setShowImportModal(false)}
-            onSuccess={handleImportSuccess}
-            onError={handleImportError}
-            queryClient={queryClient}
-            monthNames={monthNames}
-            fakultasJurusan={fakultasJurusan}
-            existingMembers={members}
-          />
+          <Suspense
+            fallback={
+              <div className="mb-8 bg-white rounded-lg shadow-md border border-gray-200 p-6 space-y-4">
+                <SkeletonBlock className="h-6 w-48" />
+                <SkeletonBlock className="h-36 w-full rounded-lg" />
+              </div>
+            }
+          >
+            <ImportAnggotaModal
+              onClose={() => setShowImportModal(false)}
+              onSuccess={handleImportSuccess}
+              onError={handleImportError}
+              queryClient={queryClient}
+              monthNames={monthNames}
+              fakultasJurusan={fakultasJurusan}
+              existingMembers={members}
+            />
+          </Suspense>
         )}
 
-        {/* Add after the Import Modal */}
+        {/* Quick Edit Modal (Lazy Loaded) */}
         {showQuickEditModal && (
-          <QuickEdit
-            onClose={() => setShowQuickEditModal(false)}
-            onSuccess={() => {
-              queryClient.invalidateQueries(["members", "admin"]);
-              setSuccessMessage(
-                "Jenjang berhasil diupdate untuk anggota terpilih!"
-              );
-              setTimeout(() => setSuccessMessage(null), 3000);
-            }}
-          />
+          <Suspense fallback={null}>
+            <QuickEdit
+              onClose={() => setShowQuickEditModal(false)}
+              onSuccess={() => {
+                queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY });
+                setSuccessMessage(
+                  "Jenjang berhasil diupdate untuk anggota terpilih!"
+                );
+                setTimeout(() => setSuccessMessage(null), 3000);
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Delete Confirmation Modal */}
@@ -948,9 +936,9 @@ const DatabaseAdmin = () => {
                 <button
                   onClick={handleDelete}
                   className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors flex items-center justify-center min-w-[80px]"
-                  disabled={deleteMutation.isLoading}
+                  disabled={deleteMutation.isPending}
                 >
-                  {deleteMutation.isLoading ? (
+                  {deleteMutation.isPending ? (
                     <>
                       <svg
                         className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
@@ -983,6 +971,10 @@ const DatabaseAdmin = () => {
           </div>
         )}
 
+        {isLoading ? (
+          <AdminTableSkeleton rows={8} />
+        ) : (
+          <>
         {/* Data Table - Desktop */}
         <div className="hidden md:block bg-white shadow-md rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
@@ -1190,6 +1182,8 @@ const DatabaseAdmin = () => {
             </div>
           )}
         </div>
+          </>
+        )}
 
         {/* Pagination Controls */}
         {filteredData.length > 0 && (

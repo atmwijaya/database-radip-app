@@ -16,28 +16,59 @@ export function maskNim(nim = "") {
   return `${clean.slice(0, 6)}${"*".repeat(hiddenLen)}${clean.slice(-4)}`;
 }
 
-// GET /api/public/stats — Hanya mengembalikan angka agregat tanpa data individu
-export async function getPublicStats(req, res, next) {
+// GET /api/public/stats — Agregasi satu tahap langsung di engine MongoDB + Edge Caching
+export async function getPublicStats(_req, res, next) {
   try {
-    const members = await Member.find({ isPurnaPandega: { $ne: true } })
-      .select("angkatan jenjang createdAt updatedAt -_id")
-      .lean();
+    const [aggResult] = await Member.aggregate([
+      { $match: { isPurnaPandega: { $ne: true } } },
+      {
+        $facet: {
+          byYearAndJenjang: [
+            {
+              $group: {
+                _id: {
+                  year: "$angkatan",
+                  jenjang: { $ifNull: ["$jenjang", "muda"] },
+                },
+                count: { $sum: 1 },
+              },
+            },
+          ],
+          meta: [
+            {
+              $group: {
+                _id: null,
+                totalAnggota: { $sum: 1 },
+                latestCreated: { $max: "$createdAt" },
+                latestUpdated: { $max: "$updatedAt" },
+              },
+            },
+          ],
+        },
+      },
+    ]);
+
+    const buckets = aggResult?.byYearAndJenjang || [];
+    const meta = aggResult?.meta?.[0] || {
+      totalAnggota: 0,
+      latestCreated: null,
+      latestUpdated: null,
+    };
 
     const angkatanMap = new Map();
     const angkatanDetailsMap = new Map();
     const totalJenjang = { muda: 0, madya: 0, bhakti: 0 };
-    let latestDate = null;
 
-    for (const member of members) {
-      const year = member.angkatan;
-      const jenjang = VALID_JENJANG.includes(member.jenjang)
-        ? member.jenjang
-        : "muda";
+    for (const item of buckets) {
+      const year = item._id?.year;
+      const rawJenjang = item._id?.jenjang;
+      const jenjang = VALID_JENJANG.includes(rawJenjang) ? rawJenjang : "muda";
+      const count = item.count || 0;
 
-      totalJenjang[jenjang] += 1;
+      totalJenjang[jenjang] += count;
 
-      if (year) {
-        angkatanMap.set(year, (angkatanMap.get(year) || 0) + 1);
+      if (year !== null && year !== undefined) {
+        angkatanMap.set(year, (angkatanMap.get(year) || 0) + count);
 
         if (!angkatanDetailsMap.has(year)) {
           angkatanDetailsMap.set(year, {
@@ -50,16 +81,8 @@ export async function getPublicStats(req, res, next) {
         }
 
         const detail = angkatanDetailsMap.get(year);
-        detail[jenjang] += 1;
+        detail[jenjang] += count;
         detail.total = detail.muda + detail.madya + detail.bhakti;
-      }
-
-      const rawDate = member.createdAt || member.updatedAt;
-      if (rawDate) {
-        const parsed = new Date(rawDate);
-        if (!Number.isNaN(parsed.getTime()) && (!latestDate || parsed > latestDate)) {
-          latestDate = parsed;
-        }
       }
     }
 
@@ -72,37 +95,58 @@ export async function getPublicStats(req, res, next) {
       .sort((a, b) => Number(b.year) - Number(a.year))
       .slice(0, 8);
 
+    const latestDate =
+      meta.latestCreated && meta.latestUpdated
+        ? meta.latestCreated > meta.latestUpdated
+          ? meta.latestCreated
+          : meta.latestUpdated
+        : meta.latestCreated || meta.latestUpdated || null;
+
+    res.set(
+      "Cache-Control",
+      "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
+    );
     res.status(200).json({
-      totalAnggota: members.length,
+      totalAnggota: meta.totalAnggota || 0,
       totalJenjang,
       angkatanData,
       detailedAngkatanData,
-      lastAddedDate: latestDate ? latestDate.toISOString() : null,
+      lastAddedDate: latestDate ? new Date(latestDate).toISOString() : null,
     });
   } catch (err) {
     next(err);
   }
 }
 
-// GET /api/public/filters — Daftar opsi filter publik tanpa mengekspos data anggota
-export async function getPublicFilters(req, res, next) {
+// GET /api/public/filters — Satu kali round-trip agregasi ke MongoDB + Edge Caching
+export async function getPublicFilters(_req, res, next) {
   try {
-    const [angkatanRaw, fakultasRaw, jenjangRaw] = await Promise.all([
-      Member.distinct("angkatan"),
-      Member.distinct("fakultas"),
-      Member.distinct("jenjang"),
+    const [grouped] = await Member.aggregate([
+      {
+        $group: {
+          _id: null,
+          angkatanRaw: { $addToSet: "$angkatan" },
+          fakultasRaw: { $addToSet: "$fakultas" },
+          jenjangRaw: { $addToSet: "$jenjang" },
+        },
+      },
     ]);
 
-    const angkatanList = angkatanRaw
+    const angkatanList = (grouped?.angkatanRaw || [])
       .filter((v) => typeof v === "number" && !Number.isNaN(v))
       .sort((a, b) => b - a);
 
-    const fakultasList = fakultasRaw
+    const fakultasList = (grouped?.fakultasRaw || [])
       .filter((v) => typeof v === "string" && v.trim().length > 0)
       .sort((a, b) => a.localeCompare(b));
 
-    const jenjangList = VALID_JENJANG.filter((j) => jenjangRaw.includes(j));
+    const jenjangSet = new Set(grouped?.jenjangRaw || []);
+    const jenjangList = VALID_JENJANG.filter((j) => jenjangSet.has(j));
 
+    res.set(
+      "Cache-Control",
+      "public, max-age=60, s-maxage=120, stale-while-revalidate=600"
+    );
     res.status(200).json({
       angkatanList,
       fakultasList,
@@ -113,7 +157,7 @@ export async function getPublicFilters(req, res, next) {
   }
 }
 
-// GET /api/public/members/suggestions?q=... — Autocomplete maksimal 5 hasil dengan NIM disamarkan
+// GET /api/public/members/suggestions?q=... — Autocomplete maksimal 5 hasil
 export async function getPublicSuggestions(req, res, next) {
   try {
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
@@ -147,13 +191,17 @@ export async function getPublicSuggestions(req, res, next) {
       angkatan: m.angkatan,
     }));
 
+    res.set(
+      "Cache-Control",
+      "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+    );
     return res.status(200).json(suggestions);
   } catch (err) {
     next(err);
   }
 }
 
-// GET /api/public/members/search — Pencarian publik dengan NIM disamarkan & tanpa TTL
+// GET /api/public/members/search — Pencarian publik cepat dengan proyeksi lean
 export async function searchPublicMembers(req, res, next) {
   try {
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
@@ -250,6 +298,10 @@ export async function searchPublicMembers(req, res, next) {
       maskedNim: maskNim(nim),
     }));
 
+    res.set(
+      "Cache-Control",
+      "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+    );
     return res.status(200).json({
       members: safeMembers,
       total,
@@ -273,6 +325,7 @@ export async function revealMemberNim(req, res, next) {
       return res.status(404).json({ message: "Anggota tidak ditemukan" });
     }
 
+    res.set("Cache-Control", "private, no-store");
     return res.status(200).json({
       id: member._id,
       nim: member.nim || "-",

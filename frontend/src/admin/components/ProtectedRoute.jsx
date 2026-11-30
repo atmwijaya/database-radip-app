@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import {
   isAuthenticated,
+  isTokenRecentlyVerified,
   verifyThisToken,
   clearAuthSession,
 } from "../../utils/auth";
@@ -9,14 +10,23 @@ import {
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem("token");
   const hasLocalSession = isAuthenticated();
-  const [status, setStatus] = useState(hasLocalSession ? "checking" : "denied");
+
+  // Jika ada sesi lokal yang belum kedaluwarsa, langsung render halaman beserta Skeleton-nya
+  // sambil memverifikasi token secara paralel ke backend (tanpa waterfall layar kosong!)
+  const [isDenied, setIsDenied] = useState(!token || !hasLocalSession);
 
   useEffect(() => {
     let isMounted = true;
 
     if (!token || !hasLocalSession) {
       clearAuthSession();
-      setStatus("denied");
+      setIsDenied(true);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    if (isTokenRecentlyVerified(token)) {
       return () => {
         isMounted = false;
       };
@@ -24,11 +34,9 @@ const ProtectedRoute = ({ children }) => {
 
     verifyThisToken(token).then((valid) => {
       if (!isMounted) return;
-      if (valid) {
-        setStatus("allowed");
-      } else {
+      if (!valid) {
         clearAuthSession();
-        setStatus("denied");
+        setIsDenied(true);
       }
     });
 
@@ -37,19 +45,8 @@ const ProtectedRoute = ({ children }) => {
     };
   }, [token, hasLocalSession]);
 
-  if (status === "denied") {
+  if (isDenied) {
     return <Navigate to="/enter" replace />;
-  }
-
-  if (status === "checking") {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-600 mx-auto" />
-          <p className="mt-3 text-sm text-gray-600">Memverifikasi sesi admin...</p>
-        </div>
-      </div>
-    );
   }
 
   return children;

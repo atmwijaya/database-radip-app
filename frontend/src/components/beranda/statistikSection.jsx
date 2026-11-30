@@ -12,6 +12,10 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { useQuery } from "@tanstack/react-query";
+import {
+  SkeletonBlock,
+  StatistikChartSkeleton,
+} from "../common/Skeleton";
 
 const fetchPublicStats = async () => {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -326,7 +330,7 @@ const StatistikSection = () => {
   };
 
   return (
-    <section className="py-8 sm:py-12 md:py-16 px-4 sm:px-6 bg-white">
+    <section className="deferred-below-fold py-8 sm:py-12 md:py-16 px-4 sm:px-6 bg-white">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-6 sm:mb-8 md:mb-10">
           <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 mb-3 sm:mb-4">
@@ -350,9 +354,13 @@ const StatistikSection = () => {
                   d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                 />
               </svg>
-              <span className="text-xs sm:text-sm text-blue-700">
-                {lastUpdated || "Memuat data..."}
-              </span>
+              {isLoading ? (
+                <SkeletonBlock className="h-4 w-36" />
+              ) : (
+                <span className="text-xs sm:text-sm text-blue-700">
+                  {lastUpdated || "Data statistik terkini"}
+                </span>
+              )}
             </div>
           </div>
           {lastAddedDate && (
@@ -378,7 +386,11 @@ const StatistikSection = () => {
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8 md:mb-10">
           <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-3 sm:p-4 md:p-6 rounded-lg sm:rounded-xl shadow-sm border border-blue-200">
             <div className="text-xl sm:text-2xl md:text-3xl font-bold text-blue-900 mb-1 sm:mb-2">
-              {isLoading ? "..." : statistics.totalAnggota}
+              {isLoading ? (
+                <SkeletonBlock className="h-7 sm:h-9 w-16" />
+              ) : (
+                statistics.totalAnggota
+              )}
             </div>
             <div className="text-gray-700 font-medium text-xs sm:text-sm md:text-base">
               Total Anggota
@@ -388,7 +400,11 @@ const StatistikSection = () => {
 
           <div className="bg-gradient-to-br from-green-50 to-green-100 p-3 sm:p-4 md:p-6 rounded-lg sm:rounded-xl shadow-sm border border-green-200">
             <div className="text-xl sm:text-2xl md:text-3xl font-bold text-green-900 mb-1 sm:mb-2">
-              {isLoading ? "..." : statistics.totalJenjang.muda}
+              {isLoading ? (
+                <SkeletonBlock className="h-7 sm:h-9 w-16" />
+              ) : (
+                statistics.totalJenjang.muda
+              )}
             </div>
             <div className="text-gray-700 font-medium text-xs sm:text-sm md:text-base">
               Anggota Muda
@@ -400,7 +416,11 @@ const StatistikSection = () => {
 
           <div className="bg-gradient-to-br from-red-50 to-red-100 p-3 sm:p-4 md:p-6 rounded-lg sm:rounded-xl shadow-sm border border-red-200">
             <div className="text-xl sm:text-2xl md:text-3xl font-bold text-red-900 mb-1 sm:mb-2">
-              {isLoading ? "..." : statistics.totalJenjang.madya}
+              {isLoading ? (
+                <SkeletonBlock className="h-7 sm:h-9 w-16" />
+              ) : (
+                statistics.totalJenjang.madya
+              )}
             </div>
             <div className="text-gray-700 font-medium text-xs sm:text-sm md:text-base">
               Anggota Madya
@@ -412,7 +432,11 @@ const StatistikSection = () => {
 
           <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 p-3 sm:p-4 md:p-6 rounded-lg sm:rounded-xl shadow-sm border border-yellow-200">
             <div className="text-xl sm:text-2xl md:text-3xl font-bold text-yellow-900 mb-1 sm:mb-2">
-              {isLoading ? "..." : statistics.totalJenjang.bhakti}
+              {isLoading ? (
+                <SkeletonBlock className="h-7 sm:h-9 w-16" />
+              ) : (
+                statistics.totalJenjang.bhakti
+              )}
             </div>
             <div className="text-gray-700 font-medium text-xs sm:text-sm md:text-base">
               Anggota Bhakti
@@ -454,12 +478,7 @@ const StatistikSection = () => {
           </div>
 
           {isLoading ? (
-            <div className="h-64 sm:h-72 md:h-80 lg:h-96 flex flex-col items-center justify-center">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-3 sm:mb-4"></div>
-              <div className="text-gray-500 text-sm sm:text-base">
-                Memuat data statistik...
-              </div>
-            </div>
+            <StatistikChartSkeleton />
           ) : statistics.angkatanData.length > 0 ||
             statistics.totalAnggota > 0 ? (
             <div className="h-64 sm:h-72 md:h-80 lg:h-96 relative">

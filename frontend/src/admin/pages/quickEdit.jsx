@@ -5,31 +5,12 @@ import { useNavigate } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
 import StepOneSection from "../components/quickEdit/stepOneSection";
 import StepTwoSection from "../components/quickEdit/stepTwoSection";
+import {
+  ADMIN_MEMBERS_QUERY_KEY,
+  fetchAdminMembers,
+} from "../../utils/membersApi";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
-const fetchAllMembers = async () => {
-  try {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      throw new Error("No authentication token found");
-    }
-
-    const response = await fetch(`${API_BASE_URL}/api/db`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("Gagal mengambil data");
-    }
-
-    return await response.json();
-  } catch (err) {
-    throw new Error(err.message);
-  }
-};
 
 const QuickEdit = ({ onClose, onSuccess }) => {
   const [currentStep, setCurrentStep] = useState(1);
@@ -46,9 +27,10 @@ const QuickEdit = ({ onClose, onSuccess }) => {
   const queryClient = useQueryClient();
 
   const { data: members = [], isLoading } = useQuery({
-    queryKey: ["members", "quickedit"],
-    queryFn: fetchAllMembers,
+    queryKey: ADMIN_MEMBERS_QUERY_KEY,
+    queryFn: fetchAdminMembers,
     staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
@@ -190,9 +172,11 @@ const QuickEdit = ({ onClose, onSuccess }) => {
       }
 
       // Invalidate queries untuk refresh data
-      await queryClient.invalidateQueries(["members", "admin"]);
-      await queryClient.invalidateQueries(["members", "public"]);
-      await queryClient.invalidateQueries(["members", "quickedit"]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["publicStats"] }),
+        queryClient.invalidateQueries({ queryKey: ["publicSearch"] }),
+      ]);
 
       let successAction = "";
       if (newJenjang === "madya") successAction = "ke jenjang Madya";

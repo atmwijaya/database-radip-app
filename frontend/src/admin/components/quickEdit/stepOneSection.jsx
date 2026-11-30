@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from "react";
 import { motion } from "framer-motion";
+import { QuickEditListSkeleton } from "../../../components/common/Skeleton";
 
 const StepOneSection = ({
   members,
@@ -495,12 +496,7 @@ const StepOneSection = ({
           className="flex-1 overflow-y-auto border border-gray-200 rounded-lg min-h-0"
         >
           {isLoading ? (
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
-                <p className="text-gray-600">Memuat data anggota...</p>
-              </div>
-            </div>
+            <QuickEditListSkeleton rows={6} />
           ) : sortedMembers.length === 0 ? (
             <div className="flex items-center justify-center h-full">
               <div className="text-center py-8 text-gray-500">

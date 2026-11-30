@@ -48,23 +48,28 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Konfigurasi Whitelist Origin CORS
+// Konfigurasi Whitelist Origin CORS (otomatis menghapus garis miring '/' di akhir URL)
+const normalizeOrigin = (url = "") => url.trim().replace(/\/+$/, "");
+
 const allowedOrigins = new Set(
   [
     ...(process.env.FRONTEND_URL ? process.env.FRONTEND_URL.split(",") : []),
+    ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : []),
+    "https://database-radip.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
   ]
-    .map((o) => o.trim())
+    .map(normalizeOrigin)
     .filter(Boolean)
 );
 
 app.use(
   cors({
     origin: (origin, callback) => {
+      const cleanOrigin = origin ? normalizeOrigin(origin) : "";
       // Izinkan server-to-server / health check tanpa header Origin, atau origin yang masuk whitelist
-      if (!origin || allowedOrigins.has(origin)) {
+      if (!cleanOrigin || allowedOrigins.has(cleanOrigin)) {
         return callback(null, true);
       }
       const corsError = new Error("Akses lintas domain ditolak oleh kebijakan CORS");

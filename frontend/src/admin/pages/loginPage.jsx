@@ -1,9 +1,16 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import logo from "../../assets/Radip.svg";
+import { markTokenVerified } from "../../utils/auth";
+import {
+  ADMIN_MEMBERS_QUERY_KEY,
+  fetchAdminMembers,
+} from "../../utils/membersApi";
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -86,11 +93,18 @@ const LoginPage = () => {
         throw new Error(data.message || "Gagal masuk");
       }
 
-    const expirationTime = new Date().getTime() + 3600000;
+      const expirationTime = new Date().getTime() + 3600000;
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("admin", JSON.stringify(data.user));
       localStorage.setItem("tokenExpiration", expirationTime.toString());
+      markTokenVerified(data.token);
+
+      // Prefetch data anggota lebih awal agar saat masuk ke /admin langsung siap
+      queryClient.prefetchQuery({
+        queryKey: ADMIN_MEMBERS_QUERY_KEY,
+        queryFn: fetchAdminMembers,
+      });
 
       navigate("/admin");
     } catch (error) {

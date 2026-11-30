@@ -6,8 +6,8 @@ import {
   GraduationCap,
   Eye,
   EyeOff,
-  Loader2,
 } from "lucide-react";
+import { NativeSpinner } from "../common/Skeleton";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -86,7 +86,7 @@ const ResultsSection = ({
       >
         <span>{displayValue}</span>
         {isLoading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+          <NativeSpinner size={14} label="Memuat NIM..." />
         ) : isVisible ? (
           <EyeOff className="w-3.5 h-3.5 text-blue-600" />
         ) : (

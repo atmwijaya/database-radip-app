@@ -325,14 +325,11 @@ const CreateAnggota = ({ onClose, onSuccess }) => {
       }
 
       await Promise.all([
-        queryClient.invalidateQueries(['members', 'admin']),
-        queryClient.invalidateQueries(['members', 'public']),
+        queryClient.invalidateQueries({ queryKey: ["members", "admin"] }),
+        queryClient.invalidateQueries({ queryKey: ["publicStats"] }),
+        queryClient.invalidateQueries({ queryKey: ["publicSearch"] }),
+        queryClient.invalidateQueries({ queryKey: ["publicFilters"] }),
       ]);
-
-      await queryClient.refetchQueries({
-        predicate: (query) => 
-          query.queryKey[0] === 'members'
-      });
 
       resetForm();
 

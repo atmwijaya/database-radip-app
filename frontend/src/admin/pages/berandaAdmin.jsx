@@ -4,36 +4,17 @@ import { useNavigate } from 'react-router-dom';
 import NavbarAdmin from '../components/navbarAdmin';
 import Footer from '../../components/footer';
 import { checkTokenExpiration, isAuthenticated, logout } from '../../utils/auth';
+import { ADMIN_MEMBERS_QUERY_KEY, fetchAdminMembers } from '../../utils/membersApi';
+import { AdminDashboardSkeleton } from '../../components/common/Skeleton';
 
 const BerandaAdmin = () => {
   const navigate = useNavigate();
   const [showAllAngkatan, setShowAllAngkatan] = useState(false);
   const [isAnimated, setIsAnimated] = useState(false);
   const [jenjangSortBy, setJenjangSortBy] = useState('tahun');
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
   const animationRef = useRef(null);
 
-  const fetchMembers = async () => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      logout();
-      return [];
-    }
-    
-    const response = await fetch(`${API_BASE_URL}/api/db`, {
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    });
-    
-    if (!response.ok) {
-      throw new Error('Gagal mengambil data anggota');
-    }
-    
-    return await response.json();
-  };
-
-  // Gunakan React Query
+  // Berbagi cache tunggal ['members', 'admin'] dengan DatabaseAdmin & QuickEdit (0ms saat pindah tab)
   const { 
     data: members = [], 
     isLoading, 
@@ -41,10 +22,10 @@ const BerandaAdmin = () => {
     error,
     isSuccess 
   } = useQuery({
-    queryKey: ['members', 'dashboard'],
-    queryFn: fetchMembers,
+    queryKey: ADMIN_MEMBERS_QUERY_KEY,
+    queryFn: fetchAdminMembers,
     staleTime: 5 * 60 * 1000,
-    cacheTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -193,11 +174,9 @@ const BerandaAdmin = () => {
           </div>
         )}
 
-        {/* Loading Indicator */}
+        {/* Skeleton Loading */}
         {isLoading ? (
-          <div className="space-y-8">
-            {/* Skeleton screens... */}
-          </div>
+          <AdminDashboardSkeleton />
         ) : (
           <>
             {/* Statistik Total Anggota */}

@@ -54,10 +54,11 @@ function pickMemberFields(body = {}, isPartial = false) {
   return clean;
 }
 
-// Get all members (Admin only)
+// Get all members (Admin only — lean() memangkas overhead serialisasi dokumen Mongoose)
 export async function getDatabase(_req, res, next) {
   try {
-    const members = await Member.find().sort({ createdAt: -1 });
+    const members = await Member.find().sort({ createdAt: -1 }).lean();
+    res.set("Cache-Control", "private, no-store");
     res.status(200).json(members);
   } catch (err) {
     next(err);
@@ -73,12 +74,13 @@ export async function getMemberById(req, res, next) {
       return res.status(400).json({ message: "ID anggota tidak valid" });
     }
 
-    const member = await Member.findById(id);
+    const member = await Member.findById(id).lean();
 
     if (!member) {
       return res.status(404).json({ message: "Anggota tidak ditemukan" });
     }
 
+    res.set("Cache-Control", "private, no-store");
     res.status(200).json(member);
   } catch (err) {
     next(err);
